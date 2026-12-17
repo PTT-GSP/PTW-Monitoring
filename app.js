@@ -259,6 +259,31 @@ const BASELINE_AREA_PERCENTAGES = {
   ]
 };
 
+// Baseline (รอบ 1 พ.ย. 69 - 30 ต.ค. 70)
+const BASELINE_AREA_PERCENTAGES_FY70 = {
+  Nov: [
+    { area: 'GSP#1 Process (ปผ.)', percentage: 0.0 },
+    { area: 'GSP#1 Utility (ปผ.)', percentage: 0.0 },
+    { area: 'GSP#2 (ปผ.)',         percentage: 0.0 },
+    { area: 'GSP#3 (ปผ.)',         percentage: 0.0 },
+    { area: 'ESP (ปอ.)',           percentage: 0.0 },
+    { area: 'GSP#5 (ปต.)',         percentage: 0.0 },
+    { area: 'GSP#6 (ปล.)',         percentage: 0.0 },
+    { area: 'Tank Farm & CWWTP (คธ.)', percentage: 0.0 },
+    { area: 'GPPP (ปก.)',          percentage: 0.0 },
+    { area: 'บง.วบก.',             percentage: 105.0 },
+    { area: 'บค.วบก.',             percentage: 0.0 },
+    { area: 'บฟ.วบก.',             percentage: 0.0 },
+    { area: 'วก.วบก.',             percentage: 0.0 },
+    { area: 'ตร.วบก.',             percentage: 0.0 },
+    { area: 'ปภ.ผยก.',             percentage: 105.0 },
+  ]
+};
+
+function getAreaBaselineMap() {
+  return selectedDashboardPeriod === 'fy70' ? BASELINE_AREA_PERCENTAGES_FY70 : BASELINE_AREA_PERCENTAGES;
+}
+
 // Work areas (11 items — used for Chart 4)
 const WORK_AREAS = ['GSP#1', 'GSP#2', 'GSP#3', 'ESP', 'GSP#5', 'GSP#6', 'GPPP', 'Tank Farm', 'CWWTP', 'Lab', 'คลังสารเคมี'];
 
@@ -275,6 +300,15 @@ const BASELINE_WORK_AREA_COUNTS = {
   Jul: [98, 67, 45, 53, 92, 74, 84, 42, 5, 0, 0],
   Aug: [0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0]
 };
+
+// Work area baseline (รอบ 1 พ.ย. 69 - 30 ต.ค. 70) — 84 ใบ เฉลี่ย 9 พื้นที่ (ไม่รวม Lab / คลังสารเคมี)
+const BASELINE_WORK_AREA_COUNTS_FY70 = {
+  Nov: [10, 10, 10, 9, 9, 9, 9, 9, 9, 0, 0]
+};
+
+function getWorkAreaBaselineMap() {
+  return selectedDashboardPeriod === 'fy70' ? BASELINE_WORK_AREA_COUNTS_FY70 : BASELINE_WORK_AREA_COUNTS;
+}
 
 // ==========================================
 // 3A. EDITABLE BASELINE (Dashboard Monthly Data)
@@ -293,7 +327,7 @@ const DEFAULT_BASELINE = [
   { month: 'Sep',   label: 'ก.ย. 69', total: 0,    inspect: 0,    defect: 0, year: 2026, monthNum: 9 },
   { month: 'Oct',   label: 'ต.ค. 69', total: 0,    inspect: 40,   defect: 0, year: 2026, monthNum: 10 },
   // ปีงบประมาณ 2570 (เริ่ม พ.ย. 2569)
-  { month: 'Nov69', label: 'พ.ย. 69', total: 0,    inspect: 0,    defect: 0, year: 2026, monthNum: 11 },
+  { month: 'Nov69', label: 'พ.ย. 69', total: 0,    inspect: 84,   defect: 0, year: 2026, monthNum: 11 },
   { month: 'Dec69', label: 'ธ.ค. 69', total: 0,    inspect: 0,    defect: 0, year: 2026, monthNum: 12 },
   { month: 'Jan70', label: 'ม.ค. 70', total: 0,    inspect: 0,    defect: 0, year: 2027, monthNum: 1 },
   { month: 'Feb70', label: 'ก.พ. 70', total: 0,    inspect: 0,    defect: 0, year: 2027, monthNum: 2 },
@@ -460,9 +494,14 @@ document.addEventListener('DOMContentLoaded', () => {
               saved.inspect = 4;
               needsUpdate = true;
             }
-            // Force migration update for October baseline if it is not yet updated to 40
-            if (saved.month === 'Oct' && saved.inspect < 40) {
+            // Revert mistaken October update (84) back to 40
+            if (saved.month === 'Oct' && (saved.inspect < 40 || saved.inspect === 84)) {
               saved.inspect = 40;
+              needsUpdate = true;
+            }
+            // November 2569 (ปภ.ผยก. 42 + บง.วบก. 42 = 84)
+            if (saved.month === 'Nov69' && saved.inspect < 84) {
+              saved.inspect = 84;
               needsUpdate = true;
             }
             return { ...def, ...saved, year: def.year, monthNum: def.monthNum, label: def.label };
@@ -1421,7 +1460,7 @@ function exportToExcel() {
 function exportAuditorDeptData() {
   const period = DASHBOARD_PERIODS.find(p => p.id === selectedDashboardPeriod) || DASHBOARD_PERIODS[0];
   const periodAudits = auditsDatabase.filter(a => a.date && a.date >= period.startDate && a.date <= period.endDate);
-  const hasBaseline = selectedDashboardPeriod === 'fy69' && !!BASELINE_AREA_PERCENTAGES[selectedMonth];
+  const hasBaseline = !!getAreaBaselineMap()[selectedMonth];
 
   if (periodAudits.length === 0 && !hasBaseline) {
     showToast('ไม่มีข้อมูลหน่วยงานผู้ตรวจเพื่อส่งออก', 'error');
@@ -1439,7 +1478,7 @@ function exportAuditorDeptData() {
   const thMonth = monthNamesTh[selectedMonth] || selectedMonth;
 
   if (hasBaseline) {
-    const areaData = BASELINE_AREA_PERCENTAGES[selectedMonth].map(item => ({
+    const areaData = getAreaBaselineMap()[selectedMonth].map(item => ({
       area: item.area,
       percentage: item.percentage,
       actualCount: Math.round((item.percentage / 100) * FIXED_TARGET_COUNT)
@@ -2159,7 +2198,7 @@ function updateAuditorDeptChart() {
     if (btn) btn.classList.toggle('active', m === selectedMonth);
   });
 
-  const hasBaseline = selectedDashboardPeriod === 'fy69' && !!BASELINE_AREA_PERCENTAGES[selectedMonth];
+  const hasBaseline = !!getAreaBaselineMap()[selectedMonth];
   const DEPT_LIST   = BASELINE_AREA_PERCENTAGES['Jan'].map(d => d.area);
 
   let labels, percentages, counts, maxY;
@@ -2167,7 +2206,7 @@ function updateAuditorDeptChart() {
 
   if (hasBaseline) {
     // Use baseline % + add recorded audits on top
-    const areaData = BASELINE_AREA_PERCENTAGES[selectedMonth].map(item => ({
+    const areaData = getAreaBaselineMap()[selectedMonth].map(item => ({
       area: item.area,
       percentage: item.percentage,
       actualCount: Math.round((item.percentage / 100) * FIXED_TARGET_COUNT)
@@ -2276,14 +2315,15 @@ function updateWorkAreaChart() {
   const areaCounts = {};
   WORK_AREAS.forEach(a => { areaCounts[a] = 0; });
   
-  // Add baseline counts only for FY69
-  if (selectedDashboardPeriod === 'fy69') {
+  // Add baseline counts for the selected period
+  const workAreaBaseline = getWorkAreaBaselineMap();
+  {
     if (selectedWorkAreaMonth === 'all') {
-      Object.values(BASELINE_WORK_AREA_COUNTS).forEach(monthCounts => {
+      Object.values(workAreaBaseline).forEach(monthCounts => {
         WORK_AREAS.forEach((a, idx) => { areaCounts[a] += monthCounts[idx]; });
       });
-    } else if (BASELINE_WORK_AREA_COUNTS[selectedWorkAreaMonth]) {
-      const monthCounts = BASELINE_WORK_AREA_COUNTS[selectedWorkAreaMonth];
+    } else if (workAreaBaseline[selectedWorkAreaMonth]) {
+      const monthCounts = workAreaBaseline[selectedWorkAreaMonth];
       WORK_AREAS.forEach((a, idx) => { areaCounts[a] += monthCounts[idx]; });
     }
   }
